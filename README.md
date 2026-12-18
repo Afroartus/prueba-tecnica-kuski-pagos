@@ -18,6 +18,14 @@ El [servicio de análisis](backend/internal/analysis/service.go) define la inter
 
 Las [pruebas unitarias](backend/internal/analysis/service_test.go) cubren también la lista vacía, los errores del proveedor y la cancelación antes de iniciar la consulta.
 
+### Validación de imágenes
+
+El [lector de archivos](backend/internal/httpapi/upload.go) acepta un único archivo en el campo `image`. El límite `MAX_IMAGE_BYTES` se aplica al archivo. El formulario completo dispone de 64 KiB adicionales para los encabezados y separadores multipart.
+
+El lector identifica JPEG y PNG por su contenido. Primero comprueba las dimensiones frente a `MAX_IMAGE_PIXELS` y después decodifica la imagen completa para detectar archivos dañados. Los bytes originales se conservan en memoria para el análisis.
+
+Desde `backend`, ejecuta `go test -v ./internal/httpapi` para probar los límites exactos, los archivos truncados y los formularios inválidos sin iniciar el servidor.
+
 ### Integración con Imagga
 
 El [adaptador](backend/internal/imagga/client.go) envía la imagen mediante HTTPS y usa autenticación básica. El [conversor de etiquetas](backend/internal/imagga/response.go) divide la puntuación por 100 y busca el nombre en el idioma configurado. Si falta la traducción, usa el nombre en inglés cuando está disponible.
