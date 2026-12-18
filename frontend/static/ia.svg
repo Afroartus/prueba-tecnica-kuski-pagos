@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>Analizador de imágenes con IA</title>
+  <clipPath id="frame">
+    <rect width="32" height="32" rx="7" />
+  </clipPath>
+  <g clip-path="url(#frame)">
+    <path fill="#baf5df" d="M0 0h32v32H0z" />
+    <circle cx="23" cy="7" r="4.5" fill="#ff923e" />
+    <path fill="#32ae90" d="M0 16 9 5l10 11 7-6 6 5v17H0Z" />
+    <path fill="#073e3b" d="M0 12 6 8l11 7 5-4 10 6v15H0Z" />
+    <path fill="#fff" d="M4 14h8v3h-2v8h2v3H4v-3h2v-8H4Z" />
+    <path fill="#fff" fill-rule="evenodd" d="M13 28l5-14h5l5 14h-4.2l-.9-3H18l-.9 3Zm6-6h3l-1.5-5Z" />
+  </g>
+</svg>

@@ -2,7 +2,7 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. Queda pendiente la interfaz web.
+**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. La página inicial de SvelteKit ya se puede ejecutar. La selección de imágenes y la vista de resultados siguen pendientes.
 
 ## Probar el backend
 
@@ -33,6 +33,36 @@ El [adaptador](backend/internal/imagga/client.go) envía la imagen mediante HTTP
 Las [pruebas del adaptador](backend/internal/imagga/client_test.go) utilizan un servidor local con credenciales ficticias. Verifican la petición multipart, las respuestas inválidas, los límites de tamaño, la cuota agotada y el tiempo de espera. Puedes ejecutarlas desde `backend` con `go test -v ./internal/imagga`.
 
 [Powered by Imagga](https://imagga.com/)
+
+## Ejecutar el frontend
+
+Usa Node.js y pnpm con las versiones de [Tecnologías del proyecto](#tecnologías-del-proyecto). Prepara el archivo `.env` según la [configuración local](#configuración-local). Para probar la conexión con Go, deja la [API en ejecución](#arrancar-la-api). En una segunda terminal, desde la raíz del repositorio, ejecuta
+
+```sh
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Abre [localhost:5173](http://localhost:5173) para ver la página inicial. Vite usa `WEB_PORT` y reenvía las rutas `/api/` a Go mediante `APP_HOST` y `APP_PORT`. Los puertos deben ser distintos. Las credenciales de Imagga pertenecen al backend.
+
+Para comprobar el proxy sin consumir cuota, envía un archivo vacío al puerto de Vite. La API debe devolver `400 invalid_image`.
+
+```sh
+curl -i -F 'image=@/dev/null;filename=empty.png' http://localhost:5173/api/analyze
+```
+
+### Verificar el frontend
+
+Desde `frontend/`, ejecuta los siguientes comandos con las dependencias instaladas. No requieren credenciales ni un servidor activo.
+
+```sh
+pnpm check
+pnpm test
+pnpm build
+```
+
+El primer comando verifica los tipos y los componentes. Vitest prueba la configuración del proxy. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
 
 ## Cómo funcionará el análisis
 
@@ -157,6 +187,8 @@ curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 | Adaptador de etiquetado | Imagga Tagging V2 |
 | API HTTP | Gin 1.12.0 |
 | Lectura de `.env` | godotenv 1.5.1 |
-| Interfaz y validación previstas | Svelte 5, SvelteKit, TypeScript, Tailwind CSS y Zod |
-| Herramientas previstas para la interfaz | Vite, pnpm y Vitest |
+| Entorno web utilizado | Node.js 26.13.1 y pnpm 12.21.0 |
+| Interfaz | Svelte 5.61.1, SvelteKit 2.70.4, TypeScript 6.0.3 y Tailwind CSS 4.3.5 |
+| Compilación y pruebas web | Vite 8.4.4, adapter-static 3.0.11 y Vitest 4.1.12 |
+| Validación de respuestas prevista | Zod |
 | Distribución prevista | Docker y Docker Compose |
