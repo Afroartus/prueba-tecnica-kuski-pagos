@@ -1,0 +1,29 @@
+# Local planning and candidate materials
+/AGENTS.md
+/.agents/
+/.codex/
+/.handoff/
+/*.pdf
+
+# Secrets and developer environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*service-account*.json
+.vscode/
+.idea/
+.DS_Store
+*.log
+
+# Dependency caches and build outputs
+node_modules/
+.svelte-kit/
+.pnpm-store/
+coverage/
+coverage.out
+/frontend/build/
+/frontend/dist/
+/backend/bin/
+*.test

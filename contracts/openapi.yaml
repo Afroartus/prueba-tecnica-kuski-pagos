@@ -1,0 +1,110 @@
+openapi: 3.0.3
+info:
+  title: Analizador de imágenes
+  version: 0.1.0
+  description: Contrato propuesto para la prueba de Kushki.
+paths:
+  /api/analyze:
+    post:
+      summary: Obtener etiquetas de una imagen
+      operationId: analyzeImage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Un solo archivo JPEG o PNG dentro de los límites configurados.
+            encoding:
+              image:
+                contentType: image/jpeg, image/png
+      responses:
+        '200':
+          description: Etiquetas en orden descendente de confianza. La lista puede estar vacía.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tag'
+              example:
+                tags:
+                  - {label: Perro, confidence: 0.98}
+                  - {label: Parque, confidence: 0.91}
+        '400':
+          description: Multipart mal formado, archivo vacío, ausente, duplicado o corrupto.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Failure'}
+              example: {error: {code: invalid_image}}
+        '413':
+          description: Se excedió el límite de bytes o píxeles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Failure'}
+              example: {error: {code: image_too_large}}
+        '415':
+          description: Tipo de petición o formato de archivo no admitido.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Failure'}
+              example: {error: {code: unsupported_media_type}}
+        '500':
+          description: Error interno inesperado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Failure'}
+              example: {error: {code: internal_error}}
+        '502':
+          description: Fallo del proveedor o respuesta incompatible.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Failure'}
+              example: {error: {code: provider_error}}
+        '503':
+          description: Cuota del proveedor agotada o indisponibilidad temporal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Failure'}
+              example: {error: {code: provider_unavailable}}
+        '504':
+          description: El proveedor excedió el tiempo de espera.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Failure'}
+              example: {error: {code: provider_timeout}}
+components:
+  schemas:
+    Tag:
+      type: object
+      required: [label, confidence]
+      properties:
+        label:
+          type: string
+          minLength: 1
+          pattern: '\S'
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+    Failure:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum: [invalid_image, image_too_large, unsupported_media_type, internal_error, provider_error, provider_unavailable, provider_timeout]
