@@ -2,9 +2,9 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** El caso de uso en Go ya ordena y limita las etiquetas que recibe de un proveedor. Las pruebas usan un proveedor simulado. La integración con Imagga, el servidor HTTP y la interfaz siguen pendientes.
+**Estado actual.** El servicio de análisis y el adaptador de Imagga están implementados y probados con un servidor HTTPS local. Quedan pendientes la verificación con una cuenta real, el servidor de la aplicación y la interfaz.
 
-## Probar el caso de uso
+## Probar el backend
 
 Con Go 1.25 o posterior, ejecuta estos comandos desde la raíz del repositorio. Las pruebas usan la biblioteca estándar y funcionan sin credenciales, Docker ni conexión con Imagga.
 
@@ -17,6 +17,14 @@ go vet ./...
 El [servicio de análisis](backend/internal/analysis/service.go) define la interfaz `Labeler` para obtener etiquetas con una confianza entre 0 y 1. Así, cada proveedor puede adaptar su respuesta sin cambiar las reglas de selección. El servicio ordena las etiquetas de mayor a menor confianza y después aplica el límite. En caso de empate, conserva el orden del proveedor.
 
 Las [pruebas unitarias](backend/internal/analysis/service_test.go) cubren también la lista vacía, los errores del proveedor y la cancelación antes de iniciar la consulta.
+
+### Integración con Imagga
+
+El [adaptador](backend/internal/imagga/client.go) envía la imagen mediante HTTPS y usa autenticación básica. El [conversor de etiquetas](backend/internal/imagga/response.go) divide la puntuación por 100 y busca el nombre en el idioma configurado. Si falta la traducción, usa el nombre en inglés cuando está disponible.
+
+Las [pruebas del adaptador](backend/internal/imagga/client_test.go) utilizan un servidor local con credenciales ficticias. Verifican la petición multipart, las respuestas inválidas, los límites de tamaño, la cuota agotada y el tiempo de espera. Puedes ejecutarlas desde `backend` con `go test -v ./internal/imagga`.
+
+[Powered by Imagga](https://imagga.com/)
 
 ## Cómo funcionará el análisis
 
@@ -74,6 +82,7 @@ Puedes revisar el contrato sin credenciales. Para realizar análisis reales, nec
 | `MAX_IMAGE_BYTES` | `5242880` | Tamaño máximo del archivo en bytes (5 MiB). |
 | `MAX_IMAGE_PIXELS` | `20000000` | Límite de ancho × alto (20 megapíxeles). |
 | `PROVIDER_TIMEOUT` | `15s` | Tiempo máximo de espera por consulta al proveedor. |
+| `MAX_PROVIDER_RESPONSE_BYTES` | `1048576` | Tamaño máximo de la respuesta del proveedor en bytes (1 MiB). |
 | `TAG_LIMIT` | `10` | Número máximo de etiquetas por respuesta. |
 | `AI_PROVIDER` | `imagga` | Proveedor de análisis seleccionado. |
 | `IMAGGA_TAGS_URL` | `https://api.imagga.com/v2/tags` | Endpoint de etiquetado de Imagga. |
@@ -86,7 +95,8 @@ Puedes revisar el contrato sin credenciales. Para realizar análisis reales, nec
 | Área | Tecnologías |
 | --- | --- |
 | Caso de uso y pruebas actuales | Go 1.25 o posterior, con la biblioteca estándar |
-| API e integración previstas | Gin e Imagga Tagging V2 |
+| Adaptador de etiquetado | Imagga Tagging V2 |
+| Servidor HTTP previsto | Gin |
 | Interfaz y validación previstas | Svelte 5, SvelteKit, TypeScript, Tailwind CSS y Zod |
 | Herramientas previstas para la interfaz | Vite, pnpm y Vitest |
 | Distribución prevista | Docker y Docker Compose |
