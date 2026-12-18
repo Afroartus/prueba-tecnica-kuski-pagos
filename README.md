@@ -2,11 +2,11 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** El servicio de análisis y el adaptador de Imagga están implementados y probados con un servidor HTTPS local. Quedan pendientes la verificación con una cuenta real, el servidor de la aplicación y la interfaz.
+**Estado actual.** El endpoint de análisis está implementado en Gin y se prueba con un proveedor simulado. El adaptador de Imagga se prueba por separado con un servidor HTTPS local. Quedan pendientes el arranque del servidor, la verificación con una cuenta real y la interfaz.
 
 ## Probar el backend
 
-Con Go 1.25 o posterior, ejecuta estos comandos desde la raíz del repositorio. Las pruebas usan la biblioteca estándar y funcionan sin credenciales, Docker ni conexión con Imagga.
+Con Go 1.25 o posterior, ejecuta estos comandos desde la raíz del repositorio. La primera ejecución descarga las dependencias de Go. Las pruebas funcionan sin credenciales, Docker ni conexión con Imagga.
 
 ```sh
 cd backend
@@ -43,6 +43,8 @@ Las [pruebas del adaptador](backend/internal/imagga/client_test.go) utilizan un 
 ## Contrato HTTP
 
 `POST /api/analyze` recibe un formulario `multipart/form-data` con un único archivo en el campo `image`. La [especificación OpenAPI 3.0.3](contracts/openapi.yaml) define los formatos admitidos, los esquemas JSON y los ejemplos de respuesta.
+
+Desde `backend`, ejecuta `go test -v ./internal/httpapi -run TestAnalyze` para enviar peticiones al [router de Gin](backend/internal/httpapi/analyze.go) en memoria. Las pruebas comprueban las respuestas JSON, la cancelación y que los archivos rechazados nunca lleguen al proveedor.
 
 ### Análisis completado
 
@@ -104,7 +106,7 @@ Puedes revisar el contrato sin credenciales. Para realizar análisis reales, nec
 | --- | --- |
 | Caso de uso y pruebas actuales | Go 1.25 o posterior, con la biblioteca estándar |
 | Adaptador de etiquetado | Imagga Tagging V2 |
-| Servidor HTTP previsto | Gin |
+| API HTTP | Gin 1.12.0 |
 | Interfaz y validación previstas | Svelte 5, SvelteKit, TypeScript, Tailwind CSS y Zod |
 | Herramientas previstas para la interfaz | Vite, pnpm y Vitest |
 | Distribución prevista | Docker y Docker Compose |
