@@ -2,11 +2,11 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** El caso de uso en Go ya ordena y limita las etiquetas que recibe de un proveedor. Las pruebas usan un proveedor simulado. La integración con Imagga, el servidor HTTP y la interfaz siguen pendientes.
+**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. Queda pendiente la interfaz web.
 
-## Probar el caso de uso
+## Probar el backend
 
-Con Go 1.25 o posterior, ejecuta estos comandos desde la raíz del repositorio. Las pruebas usan la biblioteca estándar y funcionan sin credenciales, Docker ni conexión con Imagga.
+Con Go 1.25 o posterior, ejecuta estos comandos desde la raíz del repositorio. La primera ejecución descarga las dependencias de Go. Las pruebas funcionan sin credenciales, Docker ni conexión con Imagga.
 
 ```sh
 cd backend
@@ -18,6 +18,22 @@ El [servicio de análisis](backend/internal/analysis/service.go) define la inter
 
 Las [pruebas unitarias](backend/internal/analysis/service_test.go) cubren también la lista vacía, los errores del proveedor y la cancelación antes de iniciar la consulta.
 
+### Validación de imágenes
+
+El [lector de archivos](backend/internal/httpapi/upload.go) acepta un único archivo en el campo `image`. El límite `MAX_IMAGE_BYTES` se aplica al archivo. El formulario completo dispone de 64 KiB adicionales para los encabezados y separadores multipart.
+
+El lector identifica JPEG y PNG por su contenido. Primero comprueba las dimensiones frente a `MAX_IMAGE_PIXELS` y después decodifica la imagen completa para detectar archivos dañados. Los bytes originales se conservan en memoria para el análisis.
+
+Desde `backend`, ejecuta `go test -v ./internal/httpapi` para probar los límites exactos, los archivos truncados y los formularios inválidos sin iniciar el servidor.
+
+### Integración con Imagga
+
+El [adaptador](backend/internal/imagga/client.go) envía la imagen mediante HTTPS y usa autenticación básica. El [conversor de etiquetas](backend/internal/imagga/response.go) divide la puntuación por 100 y busca el nombre en el idioma configurado. Si falta la traducción, usa el nombre en inglés cuando está disponible.
+
+Las [pruebas del adaptador](backend/internal/imagga/client_test.go) utilizan un servidor local con credenciales ficticias. Verifican la petición multipart, las respuestas inválidas, los límites de tamaño, la cuota agotada y el tiempo de espera. Puedes ejecutarlas desde `backend` con `go test -v ./internal/imagga`.
+
+[Powered by Imagga](https://imagga.com/)
+
 ## Cómo funcionará el análisis
 
 1. **Selección.** El navegador mostrará una vista previa local. La imagen se enviará al servidor solo cuando el usuario pulse **Analizar**.
@@ -27,6 +43,8 @@ Las [pruebas unitarias](backend/internal/analysis/service_test.go) cubren tambi�
 ## Contrato HTTP
 
 `POST /api/analyze` recibe un formulario `multipart/form-data` con un único archivo en el campo `image`. La [especificación OpenAPI 3.0.3](contracts/openapi.yaml) define los formatos admitidos, los esquemas JSON y los ejemplos de respuesta.
+
+Desde `backend`, ejecuta `go test -v ./internal/httpapi -run TestAnalyze` para enviar peticiones al [router de Gin](backend/internal/httpapi/analyze.go) en memoria. Las pruebas comprueban las respuestas JSON, la cancelación y que los archivos rechazados nunca lleguen al proveedor.
 
 ### Análisis completado
 
@@ -62,21 +80,71 @@ El estado HTTP indica la categoría del fallo. El campo `error.code` permite a l
 Para preparar el entorno en un clon nuevo, copia la plantilla desde la raíz del repositorio.
 
 ```sh
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 Puedes revisar el contrato sin credenciales. Para realizar análisis reales, necesitarás una [cuenta de Imagga](https://imagga.com/auth/signup). Guarda la clave y el secreto en `.env`, que está excluido de Git. Solo el servidor debe tener acceso a estas credenciales.
 
+El [punto de entrada](backend/cmd/api/main.go) lee el archivo `.env` de la raíz cuando se ejecuta desde `backend`. Las variables del proceso tienen prioridad, incluso cuando están vacías. Si ya tienes un archivo de una versión anterior, incorpora `APP_HOST` y `SERVER_READ_TIMEOUT` y usa `IMAGGA_BASE_URL` sin la ruta de etiquetado. El servidor valida la configuración antes de abrir el puerto.
+
+### Arrancar la API
+
+Después de configurar las credenciales, ejecuta desde la raíz del repositorio
+
+```sh
+cd backend
+go run ./cmd/api
+```
+
+Con los valores de ejemplo, la API escucha en `127.0.0.1:8080`. Para probar sin enviar una foto ni consumir cuota, ejecuta en otra terminal
+
+```sh
+curl -i -F 'image=@/dev/null;filename=empty.png' http://127.0.0.1:8080/api/analyze
+```
+
+La respuesta esperada es HTTP 400 con `{"error":{"code":"invalid_image"}}`.
+
+### Pruebas manuales con imágenes de ejemplo
+
+Las cuatro imágenes están en [`docs/img-test/`](docs/img-test/). Con la API en ejecución y los límites de [`.env.example`](.env.example), puedes reproducir estos casos en Insomnia.
+
+1. Crea una petición `POST` a `http://127.0.0.1:8080/api/analyze`.
+2. En **Body → Multipart Form**, agrega un campo `image` de tipo **File**. Deja que Insomnia genere el encabezado `Content-Type` y el separador `boundary`.
+3. Selecciona un archivo por petición y compara la respuesta con la tabla. Si Insomnia bloquea la lectura, autoriza la carpeta `docs/img-test/` en sus preferencias.
+
+| Archivo | Resolución | Tamaño | Qué comprueba | Respuesta esperada |
+| --- | --- | --- | --- | --- |
+| [over-5MiB.png](docs/img-test/over-5MiB.png) | 3000 × 2000 | 5,73 MiB | Supera los 5 MiB permitidos | `413` · `image_too_large` |
+| [over-20MP.png](docs/img-test/over-20MP.png) | 5000 × 4001 | 139 KiB | Supera los 20 millones de píxeles | `413` · `image_too_large` |
+| [dog.png](docs/img-test/dog.png) | 1254 × 1254 | 2,56 MiB | Análisis de un PNG válido | `200` · JSON con `tags` |
+| [dog.jpg](docs/img-test/dog.jpg) | 1254 × 1254 | 430 KiB | Análisis de la misma imagen en JPEG | `200` · JSON con `tags` |
+
+**Consumo de cuota.** La API rechaza los dos primeros archivos antes de contactar a Imagga. Los dos últimos se envían al proveedor y pueden consumir cuota. Las etiquetas y puntuaciones pueden variar entre formatos.
+
+Para probar errores de formulario, envía dos campos `image` con `dog.jpg` en la misma petición (`400 invalid_image`) o envía `dog.png` como cuerpo binario con `Content-Type: image/png` (`415 unsupported_media_type`).
+
+También puedes ejecutar estas peticiones desde la raíz del repositorio. La segunda realiza un análisis real.
+
+```sh
+curl -i -F 'image=@docs/img-test/over-20MP.png' http://127.0.0.1:8080/api/analyze
+curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
+```
+
+### Variables de entorno
+
 | Variable | Valor de ejemplo | Uso |
 | --- | --- | --- |
+| `APP_HOST` | `127.0.0.1` | Dirección IP de escucha local. |
+| `SERVER_READ_TIMEOUT` | `30s` | Tiempo máximo de lectura de la petición y de espera entre solicitudes. |
 | `APP_PORT` | `8080` | Puerto de la API y de la aplicación en Docker. |
 | `WEB_PORT` | `5173` | Puerto de Vite durante el desarrollo. |
 | `MAX_IMAGE_BYTES` | `5242880` | Tamaño máximo del archivo en bytes (5 MiB). |
 | `MAX_IMAGE_PIXELS` | `20000000` | Límite de ancho × alto (20 megapíxeles). |
 | `PROVIDER_TIMEOUT` | `15s` | Tiempo máximo de espera por consulta al proveedor. |
+| `MAX_PROVIDER_RESPONSE_BYTES` | `1048576` | Tamaño máximo de la respuesta del proveedor en bytes (1 MiB). |
 | `TAG_LIMIT` | `10` | Número máximo de etiquetas por respuesta. |
 | `AI_PROVIDER` | `imagga` | Proveedor de análisis seleccionado. |
-| `IMAGGA_TAGS_URL` | `https://api.imagga.com/v2/tags` | Endpoint de etiquetado de Imagga. |
+| `IMAGGA_BASE_URL` | `https://api.imagga.com` | URL base HTTPS de Imagga. El adaptador agrega `/v2/tags` y el idioma configurado. |
 | `IMAGGA_API_KEY` | Sin valor | Clave de la cuenta de Imagga. |
 | `IMAGGA_API_SECRET` | Sin valor | Secreto asociado a la clave. |
 | `IMAGGA_LANGUAGE` | `es` | Idioma solicitado para las etiquetas. |
@@ -86,7 +154,9 @@ Puedes revisar el contrato sin credenciales. Para realizar análisis reales, nec
 | Área | Tecnologías |
 | --- | --- |
 | Caso de uso y pruebas actuales | Go 1.25 o posterior, con la biblioteca estándar |
-| API e integración previstas | Gin e Imagga Tagging V2 |
+| Adaptador de etiquetado | Imagga Tagging V2 |
+| API HTTP | Gin 1.12.0 |
+| Lectura de `.env` | godotenv 1.5.1 |
 | Interfaz y validación previstas | Svelte 5, SvelteKit, TypeScript, Tailwind CSS y Zod |
 | Herramientas previstas para la interfaz | Vite, pnpm y Vitest |
 | Distribución prevista | Docker y Docker Compose |
