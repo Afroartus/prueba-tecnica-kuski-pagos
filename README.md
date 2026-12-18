@@ -102,10 +102,32 @@ Con los valores de ejemplo, la API escucha en `127.0.0.1:8080`. Para probar sin 
 curl -i -F 'image=@/dev/null;filename=empty.png' http://127.0.0.1:8080/api/analyze
 ```
 
-La respuesta esperada es HTTP 400 con `{"error":{"code":"invalid_image"}}`. Para realizar un análisis real, usa una imagen que puedas compartir con Imagga. La siguiente petición envía el archivo al proveedor y puede consumir cuota.
+La respuesta esperada es HTTP 400 con `{"error":{"code":"invalid_image"}}`.
+
+### Pruebas manuales con imágenes de ejemplo
+
+Las cuatro imágenes están en [`docs/img-test/`](docs/img-test/). Con la API en ejecución y los límites de [`.env.example`](.env.example), puedes reproducir estos casos en Insomnia.
+
+1. Crea una petición `POST` a `http://127.0.0.1:8080/api/analyze`.
+2. En **Body → Multipart Form**, agrega un campo `image` de tipo **File**. Deja que Insomnia genere el encabezado `Content-Type` y el separador `boundary`.
+3. Selecciona un archivo por petición y compara la respuesta con la tabla. Si Insomnia bloquea la lectura, autoriza la carpeta `docs/img-test/` en sus preferencias.
+
+| Archivo | Resolución | Tamaño | Qué comprueba | Respuesta esperada |
+| --- | --- | --- | --- | --- |
+| [over-5MiB.png](docs/img-test/over-5MiB.png) | 3000 × 2000 | 5,73 MiB | Supera los 5 MiB permitidos | `413` · `image_too_large` |
+| [over-20MP.png](docs/img-test/over-20MP.png) | 5000 × 4001 | 139 KiB | Supera los 20 millones de píxeles | `413` · `image_too_large` |
+| [dog.png](docs/img-test/dog.png) | 1254 × 1254 | 2,56 MiB | Análisis de un PNG válido | `200` · JSON con `tags` |
+| [dog.jpg](docs/img-test/dog.jpg) | 1254 × 1254 | 430 KiB | Análisis de la misma imagen en JPEG | `200` · JSON con `tags` |
+
+**Consumo de cuota.** La API rechaza los dos primeros archivos antes de contactar a Imagga. Los dos últimos se envían al proveedor y pueden consumir cuota. Las etiquetas y puntuaciones pueden variar entre formatos.
+
+Para probar errores de formulario, envía dos campos `image` con `dog.jpg` en la misma petición (`400 invalid_image`) o envía `dog.png` como cuerpo binario con `Content-Type: image/png` (`415 unsupported_media_type`).
+
+También puedes ejecutar estas peticiones desde la raíz del repositorio. La segunda realiza un análisis real.
 
 ```sh
-curl -i -F 'image=@./foto.jpg' http://127.0.0.1:8080/api/analyze
+curl -i -F 'image=@docs/img-test/over-20MP.png' http://127.0.0.1:8080/api/analyze
+curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 ```
 
 ### Variables de entorno
