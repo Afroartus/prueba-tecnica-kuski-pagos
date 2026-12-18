@@ -2,7 +2,21 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-> **Estado del proyecto** · El [contrato de la API](contracts/openapi.yaml) y la [plantilla de configuración](.env.example) están disponibles para revisión. El servidor, la interfaz y la integración con el proveedor de IA están pendientes de implementación.
+**Estado actual.** El caso de uso en Go ya ordena y limita las etiquetas que recibe de un proveedor. Las pruebas usan un proveedor simulado. La integración con Imagga, el servidor HTTP y la interfaz siguen pendientes.
+
+## Probar el caso de uso
+
+Con Go 1.25 o posterior, ejecuta estos comandos desde la raíz del repositorio. Las pruebas usan la biblioteca estándar y funcionan sin credenciales, Docker ni conexión con Imagga.
+
+```sh
+cd backend
+go test ./...
+go vet ./...
+```
+
+El [servicio de análisis](backend/internal/analysis/service.go) define la interfaz `Labeler` para obtener etiquetas con una confianza entre 0 y 1. Así, cada proveedor puede adaptar su respuesta sin cambiar las reglas de selección. El servicio ordena las etiquetas de mayor a menor confianza y después aplica el límite. En caso de empate, conserva el orden del proveedor.
+
+Las [pruebas unitarias](backend/internal/analysis/service_test.go) cubren también la lista vacía, los errores del proveedor y la cancelación antes de iniciar la consulta.
 
 ## Cómo funcionará el análisis
 
@@ -67,11 +81,12 @@ Puedes revisar el contrato sin credenciales. Para realizar análisis reales, nec
 | `IMAGGA_API_SECRET` | Sin valor | Secreto asociado a la clave. |
 | `IMAGGA_LANGUAGE` | `es` | Idioma solicitado para las etiquetas. |
 
-## Tecnologías previstas
+## Tecnologías del proyecto
 
 | Área | Tecnologías |
 | --- | --- |
-| API y análisis | Go, Gin e Imagga Tagging V2 |
-| Interfaz y validación de respuestas | Svelte 5, SvelteKit, TypeScript, Tailwind CSS y Zod |
-| Desarrollo y pruebas | Vite, pnpm, Vitest y los paquetes de Go `testing` y `net/http/httptest` |
-| Ejecución local | Docker y Docker Compose |
+| Caso de uso y pruebas actuales | Go 1.25 o posterior, con la biblioteca estándar |
+| API e integración previstas | Gin e Imagga Tagging V2 |
+| Interfaz y validación previstas | Svelte 5, SvelteKit, TypeScript, Tailwind CSS y Zod |
+| Herramientas previstas para la interfaz | Vite, pnpm y Vitest |
+| Distribución prevista | Docker y Docker Compose |
