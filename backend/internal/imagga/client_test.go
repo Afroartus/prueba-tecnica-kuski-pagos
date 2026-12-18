@@ -29,7 +29,7 @@ func testClient(t *testing.T, cfg Config, handler http.HandlerFunc) *Client {
 	t.Helper()
 	server := httptest.NewTLSServer(handler)
 	t.Cleanup(server.Close)
-	cfg.TagsURL = server.URL + "/v2/tags"
+	cfg.BaseURL = server.URL
 	client, err := NewClient(cfg, server.Client().Transport)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,14 @@ func testClient(t *testing.T, cfg Config, handler http.HandlerFunc) *Client {
 
 func TestNewClientRejectsInvalidConfig(t *testing.T) {
 	for name, invalidate := range map[string]func(*Config){
-		"insecure endpoint": func(c *Config) { c.TagsURL = "http://example.test/tags" },
+		"malformed URL":     func(c *Config) { c.BaseURL = "https://%zz" },
+		"missing host":      func(c *Config) { c.BaseURL = "https://" },
+		"empty query":       func(c *Config) { c.BaseURL = "https://example.test?" },
+		"path in base":      func(c *Config) { c.BaseURL = "https://example.test/v2/tags" },
+		"query in base":     func(c *Config) { c.BaseURL = "https://example.test?lang=es" },
+		"fragment in base":  func(c *Config) { c.BaseURL = "https://example.test#tags" },
+		"user in base":      func(c *Config) { c.BaseURL = "https://user@example.test" },
+		"insecure endpoint": func(c *Config) { c.BaseURL = "http://example.test" },
 		"missing key":       func(c *Config) { c.APIKey = "" },
 		"missing secret":    func(c *Config) { c.APISecret = "" },
 		"blank language":    func(c *Config) { c.Language = " " },
@@ -47,7 +54,7 @@ func TestNewClientRejectsInvalidConfig(t *testing.T) {
 		"no size limit":     func(c *Config) { c.MaxResponseBytes = 0 },
 	} {
 		cfg := testConfig()
-		cfg.TagsURL = "https://example.test/tags"
+		cfg.BaseURL = "https://example.test"
 		invalidate(&cfg)
 		if _, err := NewClient(cfg, nil); err == nil {
 			t.Errorf("accepted %s", name)

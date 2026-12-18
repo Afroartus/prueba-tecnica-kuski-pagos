@@ -2,7 +2,7 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** El endpoint de análisis está implementado en Gin y se prueba con un proveedor simulado. El adaptador de Imagga se prueba por separado con un servidor HTTPS local. Quedan pendientes el arranque del servidor, la verificación con una cuenta real y la interfaz.
+**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. Queda pendiente la interfaz web.
 
 ## Probar el backend
 
@@ -80,13 +80,40 @@ El estado HTTP indica la categoría del fallo. El campo `error.code` permite a l
 Para preparar el entorno en un clon nuevo, copia la plantilla desde la raíz del repositorio.
 
 ```sh
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 Puedes revisar el contrato sin credenciales. Para realizar análisis reales, necesitarás una [cuenta de Imagga](https://imagga.com/auth/signup). Guarda la clave y el secreto en `.env`, que está excluido de Git. Solo el servidor debe tener acceso a estas credenciales.
 
+El [punto de entrada](backend/cmd/api/main.go) lee el archivo `.env` de la raíz cuando se ejecuta desde `backend`. Las variables del proceso tienen prioridad, incluso cuando están vacías. Si ya tienes un archivo de una versión anterior, incorpora `APP_HOST` y `SERVER_READ_TIMEOUT` y usa `IMAGGA_BASE_URL` sin la ruta de etiquetado. El servidor valida la configuración antes de abrir el puerto.
+
+### Arrancar la API
+
+Después de configurar las credenciales, ejecuta desde la raíz del repositorio
+
+```sh
+cd backend
+go run ./cmd/api
+```
+
+Con los valores de ejemplo, la API escucha en `127.0.0.1:8080`. Para probar sin enviar una foto ni consumir cuota, ejecuta en otra terminal
+
+```sh
+curl -i -F 'image=@/dev/null;filename=empty.png' http://127.0.0.1:8080/api/analyze
+```
+
+La respuesta esperada es HTTP 400 con `{"error":{"code":"invalid_image"}}`. Para realizar un análisis real, usa una imagen que puedas compartir con Imagga. La siguiente petición envía el archivo al proveedor y puede consumir cuota.
+
+```sh
+curl -i -F 'image=@./foto.jpg' http://127.0.0.1:8080/api/analyze
+```
+
+### Variables de entorno
+
 | Variable | Valor de ejemplo | Uso |
 | --- | --- | --- |
+| `APP_HOST` | `127.0.0.1` | Dirección IP de escucha local. |
+| `SERVER_READ_TIMEOUT` | `30s` | Tiempo máximo de lectura de la petición y de espera entre solicitudes. |
 | `APP_PORT` | `8080` | Puerto de la API y de la aplicación en Docker. |
 | `WEB_PORT` | `5173` | Puerto de Vite durante el desarrollo. |
 | `MAX_IMAGE_BYTES` | `5242880` | Tamaño máximo del archivo en bytes (5 MiB). |
@@ -95,7 +122,7 @@ Puedes revisar el contrato sin credenciales. Para realizar análisis reales, nec
 | `MAX_PROVIDER_RESPONSE_BYTES` | `1048576` | Tamaño máximo de la respuesta del proveedor en bytes (1 MiB). |
 | `TAG_LIMIT` | `10` | Número máximo de etiquetas por respuesta. |
 | `AI_PROVIDER` | `imagga` | Proveedor de análisis seleccionado. |
-| `IMAGGA_TAGS_URL` | `https://api.imagga.com/v2/tags` | Endpoint de etiquetado de Imagga. |
+| `IMAGGA_BASE_URL` | `https://api.imagga.com` | URL base HTTPS de Imagga. El adaptador agrega `/v2/tags` y el idioma configurado. |
 | `IMAGGA_API_KEY` | Sin valor | Clave de la cuenta de Imagga. |
 | `IMAGGA_API_SECRET` | Sin valor | Secreto asociado a la clave. |
 | `IMAGGA_LANGUAGE` | `es` | Idioma solicitado para las etiquetas. |
@@ -107,6 +134,7 @@ Puedes revisar el contrato sin credenciales. Para realizar análisis reales, nec
 | Caso de uso y pruebas actuales | Go 1.25 o posterior, con la biblioteca estándar |
 | Adaptador de etiquetado | Imagga Tagging V2 |
 | API HTTP | Gin 1.12.0 |
+| Lectura de `.env` | godotenv 1.5.1 |
 | Interfaz y validación previstas | Svelte 5, SvelteKit, TypeScript, Tailwind CSS y Zod |
 | Herramientas previstas para la interfaz | Vite, pnpm y Vitest |
 | Distribución prevista | Docker y Docker Compose |
