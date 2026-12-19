@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { onDestroy } from 'svelte';
   import { analyzeImage, type RequestError } from '$lib/analysis/client';
   import type { Analysis } from '$lib/analysis/contract';
@@ -7,7 +8,7 @@
   import JsonPanel from '$lib/analysis/JsonPanel.svelte';
   import { example } from '$lib/analysis/example';
   import Preview from '$lib/analysis/Preview.svelte';
-  import '../app.css';
+  import '../../app.css';
 
   type Photo = { file: File; url: string };
   type State =
@@ -105,7 +106,10 @@
 
 <div class="flex min-h-svh flex-col">
   <header class="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
-    <img src="/ia.svg" alt="Analizador de imágenes" width="44" height="44" />
+    <a href={resolve('/')} class="flex items-center gap-2 text-sm font-bold hover:text-accent">
+      <img src="/ia.svg" alt="" width="40" height="40" />
+      Presentación
+    </a>
     <button class="flex min-h-11 items-center gap-2 text-sm font-bold hover:text-accent"
       onclick={() => help.showModal()}>
       <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">

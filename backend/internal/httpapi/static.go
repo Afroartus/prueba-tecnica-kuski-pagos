@@ -15,6 +15,9 @@ func registerStaticRoutes(router *gin.Engine, files http.FileSystem) {
 	router.Match(methods, "/", func(c *gin.Context) {
 		serveAsset(c, files, "index.html")
 	})
+	router.Match(methods, "/analyze", func(c *gin.Context) {
+		serveAsset(c, files, "analyze.html")
+	})
 	router.Match(methods, "/_app/*path", func(c *gin.Context) {
 		serveAsset(c, files, "_app/"+strings.TrimPrefix(c.Param("path"), "/"))
 	})
