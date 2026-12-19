@@ -2,7 +2,7 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. La página inicial de SvelteKit ya se puede ejecutar. La selección de imágenes y la vista de resultados siguen pendientes.
+**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. El cliente HTTP de SvelteKit ya valida las respuestas de la API. Queda pendiente conectarlo a la selección de imágenes y la vista de resultados.
 
 ## Probar el backend
 
@@ -62,7 +62,15 @@ pnpm test
 pnpm build
 ```
 
-El primer comando verifica los tipos y los componentes. Vitest prueba la configuración del proxy. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
+El primer comando verifica los tipos y los componentes. Vitest verifica la configuración del proxy y el cliente HTTP. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
+
+### Cliente de análisis
+
+El [cliente HTTP](frontend/src/lib/analysis/client.ts) envía una imagen con `FormData` a `/api/analyze`. El navegador genera el separador multipart. No hay reintentos automáticos, ya que repetir una solicitud podría consumir cuota adicional.
+
+Los [esquemas de Zod](frontend/src/lib/analysis/contract.ts) verifican los datos recibidos antes de que la interfaz los use. Una lista vacía es un resultado válido. Una confianza fuera del intervalo de 0 a 1 o enviada como texto invalida la respuesta. En caso de error, el cliente comprueba que el código corresponda al estado HTTP y la interfaz puede mostrar un [mensaje en español](frontend/src/lib/analysis/messages.ts) sin exponer el cuerpo original.
+
+Para ejecutar solo las [pruebas del cliente](frontend/tests/analysis.test.ts), usa `pnpm test tests/analysis.test.ts` desde `frontend/`. Las pruebas sustituyen Fetch para reproducir respuestas válidas, errores HTTP, fallos de red y cancelaciones sin consumir cuota.
 
 ## Cómo funcionará el análisis
 
@@ -190,5 +198,5 @@ curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 | Entorno web utilizado | Node.js 26.13.1 y pnpm 12.21.0 |
 | Interfaz | Svelte 5.61.1, SvelteKit 2.70.4, TypeScript 6.0.3 y Tailwind CSS 4.3.5 |
 | Compilación y pruebas web | Vite 8.4.4, adapter-static 3.0.11 y Vitest 4.1.12 |
-| Validación de respuestas prevista | Zod |
+| Validación de respuestas | Zod 4.6.7 |
 | Distribución prevista | Docker y Docker Compose |
