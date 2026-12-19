@@ -1,1 +1,51 @@
+@import '@fontsource-variable/manrope';
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Manrope Variable', sans-serif;
+  --color-canvas: #faf8f2;
+  --color-ink: #181f3c;
+  --color-muted: #506184;
+  --color-accent: #5146d9;
+  --color-sky: #96dcff;
+  --color-line: #e2e4ed;
+}
+
+body {
+  background: radial-gradient(ellipse at 50% 0%, #fff 0%, var(--color-canvas) 75%);
+  color: var(--color-ink);
+}
+
+@layer components {
+  .action {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-8 py-3 font-bold text-white shadow-lg shadow-accent/15 transition-colors;
+  }
+
+  .action:hover, button:hover .action {
+    @apply bg-blue-800;
+  }
+
+  .link {
+    @apply min-h-11 font-bold text-accent hover:underline;
+  }
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scan {
+    animation: scan 1.8s ease-in-out infinite alternate;
+    box-shadow: 0 0 16px 4px #6392ff;
+  }
+  @keyframes scan {
+    from { top: 5%; }
+    to { top: 95%; }
+  }
+}

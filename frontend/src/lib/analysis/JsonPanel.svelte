@@ -1,0 +1,43 @@
+<script lang="ts">
+  import type { Analysis } from './contract';
+
+  let { tags }: Analysis = $props();
+  let json = $derived(JSON.stringify({ tags }, null, 2));
+  let tokens = $derived(json.split(/("(?:[^"\\]|\\.)*":?|[\d.e+-]+)/g));
+  let feedback = $state('');
+
+  function tokenColor(token: string) {
+    if (token.endsWith('":')) return 'text-sky';
+    if (token.startsWith('"')) return 'text-emerald-200';
+    if (/^\d/.test(token)) return 'text-amber-200';
+    return 'text-slate-300';
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(json);
+      feedback = 'Copiado';
+    } catch {
+      feedback = 'Selecciona el texto para copiarlo.';
+    }
+  }
+</script>
+
+<section class="flex min-w-0 flex-col overflow-hidden rounded-3xl bg-[#192039] text-left text-white md:col-span-2 xl:col-span-1" aria-labelledby="json-title">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 px-5 py-3">
+    <h2 id="json-title" class="font-bold">Respuesta JSON</h2>
+    <button class="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20" onclick={copy}>
+      <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/>
+      </svg>
+      Copiar
+    </button>
+  </div>
+  <p role="status" class="px-5 text-sm text-sky empty:hidden">{feedback}</p>
+  <div class="relative h-80 grow xl:h-auto">
+    <div class="absolute inset-0 overflow-auto p-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:-outline-offset-4" tabindex="0"
+      role="textbox" aria-readonly="true" aria-multiline="true" aria-label="Datos del análisis">
+      <pre class="text-[13px] leading-relaxed wrap-anywhere whitespace-pre-wrap 2xl:text-sm"><code>{#each tokens as token, i (i)}<span class={tokenColor(token)}>{token}</span>{/each}</code></pre>
+    </div>
+  </div>
+</section>
