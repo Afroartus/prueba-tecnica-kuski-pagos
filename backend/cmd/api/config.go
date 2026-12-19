@@ -23,6 +23,7 @@ type config struct {
 }
 
 type serverConfig struct {
+	staticDir   string
 	address     string
 	readTimeout time.Duration
 }
@@ -82,6 +83,7 @@ func parseServerConfig(get func(string) string) (serverConfig, error) {
 		return serverConfig{}, errors.New("SERVER_READ_TIMEOUT must be a positive duration")
 	}
 	return serverConfig{
+		staticDir:   get("STATIC_DIR"),
 		address:     net.JoinHostPort(host, strconv.FormatUint(port, 10)),
 		readTimeout: readTimeout,
 	}, nil

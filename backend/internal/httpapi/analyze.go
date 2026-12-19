@@ -14,15 +14,6 @@ type tagResponse struct {
 	Confidence float64 `json:"confidence"`
 }
 
-func NewRouter(service *analysis.Service, limits UploadLimits) *gin.Engine {
-	router := gin.New()
-	router.Use(gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, _ any) {
-		writeError(c, errors.New("unexpected panic"))
-	}))
-	router.POST("/api/analyze", analyzeImage(service, limits))
-	return router
-}
-
 func analyzeImage(service *analysis.Service, limits UploadLimits) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx := c.Request.Context()

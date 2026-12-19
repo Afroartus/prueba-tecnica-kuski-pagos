@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/Afroartus/prueba-tecnica-kuski-pagos/backend/internal/analysis"
 	"github.com/Afroartus/prueba-tecnica-kuski-pagos/backend/internal/httpapi"
@@ -35,9 +37,16 @@ func newServer(cfg config, transport http.RoundTripper) (*http.Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	var files http.FileSystem
+	if dir := cfg.server.staticDir; dir != "" {
+		if _, err := os.Stat(filepath.Join(dir, "index.html")); err != nil {
+			return nil, fmt.Errorf("check STATIC_DIR: %w", err)
+		}
+		files = http.Dir(dir)
+	}
 	return &http.Server{
 		Addr:        cfg.server.address,
-		Handler:     httpapi.NewRouter(service, cfg.uploads),
+		Handler:     httpapi.NewRouter(service, cfg.uploads, files),
 		ReadTimeout: cfg.server.readTimeout,
 		IdleTimeout: cfg.server.readTimeout,
 	}, nil
