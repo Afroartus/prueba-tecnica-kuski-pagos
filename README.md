@@ -1,8 +1,8 @@
 # Analizador de imágenes con IA
 
-Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario podrá ver la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
+Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario ve la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. La página inicial de SvelteKit ya se puede ejecutar. La selección de imágenes y la vista de resultados siguen pendientes.
+**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. La interfaz de SvelteKit se probó en Chromium con respuestas simuladas. Queda pendiente verificar el recorrido completo desde el navegador con Imagga.
 
 ## Probar el backend
 
@@ -62,13 +62,26 @@ pnpm test
 pnpm build
 ```
 
-El primer comando verifica los tipos y los componentes. Vitest prueba la configuración del proxy. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
+El primer comando verifica los tipos y los componentes. Vitest verifica la configuración del proxy, el cliente HTTP y los tiempos de la animación de las barras. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
 
-## Cómo funcionará el análisis
+### Cliente de análisis
 
-1. **Selección.** El navegador mostrará una vista previa local. La imagen se enviará al servidor solo cuando el usuario pulse **Analizar**.
-2. **Validación.** El servidor comprobará el formato, el tamaño del archivo y las dimensiones de la imagen antes de enviarla al proveedor externo. Los límites de bytes y píxeles se aplicarán por separado porque una foto muy comprimida puede ocupar mucha memoria al decodificarse.
-3. **Etiquetado.** El servidor consultará a Imagga y convertirá las puntuaciones a una escala de 0 a 1. La interfaz mostrará el progreso de la consulta y presentará los resultados como porcentajes.
+El [cliente HTTP](frontend/src/lib/analysis/client.ts) envía una imagen con `FormData` a `/api/analyze`. El navegador genera el separador multipart. No hay reintentos automáticos, ya que repetir una solicitud podría consumir cuota adicional.
+
+Los [esquemas de Zod](frontend/src/lib/analysis/contract.ts) verifican los datos recibidos antes de que la interfaz los use. Una lista vacía es un resultado válido. Una confianza fuera del intervalo de 0 a 1 o enviada como texto invalida la respuesta. En caso de error, el cliente comprueba que el código corresponda al estado HTTP y la interfaz puede mostrar un [mensaje en español](frontend/src/lib/analysis/messages.ts) sin exponer el cuerpo original.
+
+Para ejecutar solo las [pruebas del cliente](frontend/tests/analysis.test.ts), usa `pnpm test tests/analysis.test.ts` desde `frontend/`. Las pruebas sustituyen Fetch para reproducir respuestas válidas, errores HTTP, fallos de red y cancelaciones sin consumir cuota.
+
+## Cómo probar el análisis desde el navegador
+
+1. Abre la página con el frontend y la API en ejecución. La foto marcada como **Ejemplo**, su gráfico y el JSON usan [datos de ejemplo](frontend/src/lib/analysis/example.ts). Puedes explorarlos sin consumir cuota.
+2. Pulsa **Elegir imagen** o arrastra [dog.jpg](docs/img-test/dog.jpg) a la página. La vista previa se genera en tu dispositivo. Los tres paneles permanecen visibles y se retiran los resultados anteriores. Puedes cambiar o quitar la foto antes de enviarla.
+3. Pulsa **Analizar**. La API comprueba el formato, el tamaño y las dimensiones. Si la imagen es válida, la envía a Imagga. La onda de barras indica que la solicitud sigue en curso. Las puntuaciones aparecen cuando llega la respuesta. Cada envío puede consumir cuota, incluso si cancelas después de que Imagga reciba la solicitud.
+4. En **Confianza por etiqueta**, cada número y color vincula una etiqueta con su barra. Los porcentajes se muestran con hasta dos decimales. Pasa el cursor por una etiqueta o enfócala con Tab para destacar su barra y la entrada correspondiente del JSON. Púlsala para fijar la selección y ver el valor original entre 0 y 1. Si activas la reducción de movimiento del sistema, las puntuaciones aparecen sin animación. En pantallas estrechas las barras se muestran en horizontal.
+5. En **Respuesta JSON**, pulsa **Copiar** para obtener los datos validados del análisis con las puntuaciones sin redondear.
+6. Pulsa **Cambiar imagen** para iniciar un análisis nuevo. Si la solicitud falla, **Reintentar** permite volver a enviar la misma foto.
+
+Para probar un rechazo sin consultar a Imagga, usa [over-5MiB.png](docs/img-test/over-5MiB.png) con el límite predeterminado de 5 MiB. Al pulsar **Analizar**, debe aparecer el aviso de tamaño con la opción de cambiar de imagen.
 
 ## Contrato HTTP
 
@@ -190,5 +203,5 @@ curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 | Entorno web utilizado | Node.js 26.13.1 y pnpm 12.21.0 |
 | Interfaz | Svelte 5.61.1, SvelteKit 2.70.4, TypeScript 6.0.3 y Tailwind CSS 4.3.5 |
 | Compilación y pruebas web | Vite 8.4.4, adapter-static 3.0.11 y Vitest 4.1.12 |
-| Validación de respuestas prevista | Zod |
+| Validación de respuestas | Zod 4.6.7 |
 | Distribución prevista | Docker y Docker Compose |
