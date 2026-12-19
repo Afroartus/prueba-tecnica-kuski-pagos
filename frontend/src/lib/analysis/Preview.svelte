@@ -11,7 +11,7 @@
 <div class="relative mx-auto w-fit max-w-full overflow-hidden rounded-3xl shadow-lg shadow-ink/10">
   {#if url}
     {#key url}
-      <img class="max-h-[clamp(15rem,100svh-24rem,62svh)] object-contain" src={url}
+      <img class="reveal max-h-[clamp(15rem,100svh-24rem,62svh)] object-contain" src={url}
         alt="Vista previa de tu imagen" onerror={onInvalid} />
     {/key}
     {#if pending}

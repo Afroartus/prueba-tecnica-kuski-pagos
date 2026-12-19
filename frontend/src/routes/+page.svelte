@@ -21,12 +21,15 @@
   let photo = $derived(session.phase === 'idle' ? undefined : session.photo);
   let pending = $derived(session.phase === 'sending');
   let analysis = $derived(session.phase === 'idle' ? example : session.phase === 'done' ? session.analysis : null);
+  let highlighted = $state<number>();
+  let previousHeights = $state.raw<number[]>([]);
   let dragging = $state(false);
   let picker: HTMLInputElement;
   let help: HTMLDialogElement;
 
   function releasePhoto() {
     if (session.phase === 'sending') session.controller.abort();
+    highlighted = undefined;
     if (photo) URL.revokeObjectURL(photo.url);
   }
 
@@ -52,6 +55,7 @@
     }
     if (!file.size) return reset(errorMessages.invalid_image);
 
+    previousHeights = analysis?.tags.map(tag => tag.confidence) ?? [];
     releasePhoto();
     session = {
       phase: 'ready',
@@ -61,6 +65,7 @@
 
   async function analyze() {
     if (session.phase !== 'ready' && session.phase !== 'failed') return;
+    previousHeights = [];
     const selected = session.photo;
     const controller = new AbortController();
     session = { phase: 'sending', photo: selected, controller };
@@ -123,11 +128,10 @@
       {:else}Vista previa{/if}
     </h1>
     {#if session.phase === 'idle'}
-      <p class="mt-2 text-balance text-muted sm:text-lg 2xl:text-xl">Identifica objetos, animales y lugares con inteligencia artificial.</p>
+      <p class="mt-2 text-balance text-muted sm:text-lg 2xl:text-xl">Explora este ejemplo o sube tu propia imagen para descubrir qué contiene.</p>
     {/if}
 
-    <div class={['mt-[max(1.75rem,5svh)] grid gap-5 2xl:gap-8',
-      analysis && 'md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[28%_minmax(0,1fr)_25%]']}>
+    <div class="mt-[max(1.75rem,5svh)] grid gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:grid-cols-[28%_minmax(0,1fr)_25%] 2xl:gap-8">
       <div class="min-w-0">
         <Preview url={photo?.url} {pending} onInvalid={() => reset(errorMessages.invalid_image)} />
         {#if photo && session.phase !== 'done'}
@@ -182,15 +186,13 @@
           </p>
         {/if}
       </div>
-      {#if analysis}
-        {#if session.phase === 'done' && analysis.tags.length}
-          <p role="status" class="sr-only">Análisis completado. Etiquetas ordenadas por nivel de confianza.</p>
-        {/if}
-        {#key analysis}
-          <ConfidenceList tags={analysis.tags} />
-          <JsonPanel tags={analysis.tags} />
-        {/key}
+      {#if session.phase === 'done' && analysis?.tags.length}
+        <p role="status" class="sr-only">Análisis completado. Etiquetas ordenadas por nivel de confianza.</p>
       {/if}
+      {#key analysis}
+        <ConfidenceList tags={analysis?.tags} {pending} {previousHeights} failed={session.phase === 'failed'} bind:highlighted />
+        <JsonPanel tags={analysis?.tags} {highlighted} {pending} failed={session.phase === 'failed'} />
+      {/key}
     </div>
   </main>
 

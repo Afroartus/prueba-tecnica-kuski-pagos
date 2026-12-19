@@ -62,7 +62,7 @@ pnpm test
 pnpm build
 ```
 
-El primer comando verifica los tipos y los componentes. Vitest verifica la configuración del proxy y el cliente HTTP. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
+El primer comando verifica los tipos y los componentes. Vitest verifica la configuración del proxy, el cliente HTTP y los tiempos de la animación de las barras. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
 
 ### Cliente de análisis
 
@@ -75,9 +75,9 @@ Para ejecutar solo las [pruebas del cliente](frontend/tests/analysis.test.ts), u
 ## Cómo probar el análisis desde el navegador
 
 1. Abre la página con el frontend y la API en ejecución. La foto marcada como **Ejemplo**, su gráfico y el JSON usan [datos de ejemplo](frontend/src/lib/analysis/example.ts). Puedes explorarlos sin consumir cuota.
-2. Pulsa **Elegir imagen** o arrastra [dog.jpg](docs/img-test/dog.jpg) a la página. La vista previa se genera en tu dispositivo. Puedes cambiar o quitar la foto antes de enviarla.
-3. Pulsa **Analizar**. La API comprueba el formato, el tamaño y las dimensiones. Si la imagen es válida, la envía a Imagga. Cada envío puede consumir cuota, incluso si cancelas después de que Imagga reciba la solicitud.
-4. En **Confianza por etiqueta**, cada número y color vincula una etiqueta con su barra. Los porcentajes se muestran con hasta dos decimales. Pulsa una etiqueta para consultar el valor original entre 0 y 1. En pantallas estrechas las barras se muestran en horizontal.
+2. Pulsa **Elegir imagen** o arrastra [dog.jpg](docs/img-test/dog.jpg) a la página. La vista previa se genera en tu dispositivo. Los tres paneles permanecen visibles y se retiran los resultados anteriores. Puedes cambiar o quitar la foto antes de enviarla.
+3. Pulsa **Analizar**. La API comprueba el formato, el tamaño y las dimensiones. Si la imagen es válida, la envía a Imagga. La onda de barras indica que la solicitud sigue en curso. Las puntuaciones aparecen cuando llega la respuesta. Cada envío puede consumir cuota, incluso si cancelas después de que Imagga reciba la solicitud.
+4. En **Confianza por etiqueta**, cada número y color vincula una etiqueta con su barra. Los porcentajes se muestran con hasta dos decimales. Pasa el cursor por una etiqueta o enfócala con Tab para destacar su barra y la entrada correspondiente del JSON. Púlsala para fijar la selección y ver el valor original entre 0 y 1. Si activas la reducción de movimiento del sistema, las puntuaciones aparecen sin animación. En pantallas estrechas las barras se muestran en horizontal.
 5. En **Respuesta JSON**, pulsa **Copiar** para obtener los datos validados del análisis con las puntuaciones sin redondear.
 6. Pulsa **Cambiar imagen** para iniciar un análisis nuevo. Si la solicitud falla, **Reintentar** permite volver a enviar la misma foto.
 
