@@ -2,7 +2,25 @@
 
 Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario ve la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
 
-**Estado actual.** La API en Go y Gin ya se puede ejecutar. En las pruebas manuales desde Insomnia se analizó la misma imagen en PNG y JPEG con Imagga. La API devolvió las mismas diez etiquetas en ambos casos, con pequeñas variaciones en las puntuaciones de confianza. Las pruebas automatizadas usan un servidor HTTPS local que simula Imagga. La interfaz de SvelteKit se probó en Chromium con respuestas simuladas. Queda pendiente verificar el recorrido completo desde el navegador con Imagga.
+**Verificación.** Se comprobó el análisis desde el navegador con la aplicación en Docker y una cuenta real de Imagga. En Insomnia, las versiones JPEG y PNG de una misma foto devolvieron las mismas diez etiquetas con pequeñas variaciones de confianza. Las pruebas automatizadas del adaptador simulan Imagga con un servidor HTTPS local y no consumen cuota.
+
+## Ejecutar con Docker Compose
+
+Desde la raíz del repositorio, crea la configuración si aún no tienes un archivo `.env`.
+
+```sh
+cp -n .env.example .env
+```
+
+Completa `IMAGGA_API_KEY` e `IMAGGA_API_SECRET` con las credenciales de tu [cuenta de Imagga](https://imagga.com/auth/signup). Compose las pasa al servidor al iniciar el contenedor. El archivo `.env` queda fuera de la compilación.
+
+```sh
+docker compose up --build
+```
+
+Abre [127.0.0.1:8080](http://127.0.0.1:8080). Si el puerto está ocupado, cambia `APP_PORT` en `.env` antes de arrancar y abre la dirección con el nuevo puerto. Go sirve la interfaz compilada y la API desde el mismo origen. El puerto solo se publica en el equipo local.
+
+La primera compilación descarga las dependencias y ejecuta las pruebas de ambos componentes. Para detener y retirar el contenedor, ejecuta `docker compose down` en otra terminal. Si tienes Make, puedes usar `make up` y `make down` como atajos.
 
 ## Probar el backend
 
@@ -62,7 +80,7 @@ pnpm test
 pnpm build
 ```
 
-El primer comando verifica los tipos y los componentes. Vitest verifica la configuración del proxy, el cliente HTTP y los tiempos de la animación de las barras. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos que podrá servir Go.
+El primer comando verifica los tipos y los componentes. Vitest verifica la configuración del proxy, el cliente HTTP y los tiempos de la animación de las barras. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos. Para servirlos desde Go sin Docker, configura `STATIC_DIR=../frontend/build` al [arrancar la API](#arrancar-la-api) desde `backend`.
 
 ### Cliente de análisis
 
@@ -180,6 +198,7 @@ curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 | `APP_HOST` | `127.0.0.1` | Dirección IP de escucha local. |
 | `SERVER_READ_TIMEOUT` | `30s` | Tiempo máximo de lectura de la petición y de espera entre solicitudes. |
 | `APP_PORT` | `8080` | Puerto de la API y de la aplicación en Docker. |
+| `STATIC_DIR` | Vacío | Directorio de la interfaz compilada. Vacío para ejecutar solo la API. Docker usa `/app/public`. |
 | `WEB_PORT` | `5173` | Puerto de Vite durante el desarrollo. |
 | `MAX_IMAGE_BYTES` | `5242880` | Tamaño máximo del archivo en bytes (5 MiB). |
 | `MAX_IMAGE_PIXELS` | `20000000` | Límite de ancho × alto (20 megapíxeles). |
@@ -204,4 +223,4 @@ curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 | Interfaz | Svelte 5.61.1, SvelteKit 2.70.4, TypeScript 6.0.3 y Tailwind CSS 4.3.5 |
 | Compilación y pruebas web | Vite 8.4.4, adapter-static 3.0.11 y Vitest 4.1.12 |
 | Validación de respuestas | Zod 4.6.7 |
-| Distribución prevista | Docker y Docker Compose |
+| Distribución | Docker y Docker Compose |

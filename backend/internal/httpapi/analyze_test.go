@@ -43,7 +43,7 @@ func performAnalysis(t *testing.T, req *http.Request, labeler analysis.Labeler, 
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	NewRouter(service, limits).ServeHTTP(rec, req)
+	NewRouter(service, limits, nil).ServeHTTP(rec, req)
 	return rec
 }
 
