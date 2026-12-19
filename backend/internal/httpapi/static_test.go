@@ -9,6 +9,7 @@ import (
 
 func TestStaticRoutes(t *testing.T) {
 	files := fstest.MapFS{
+		"analyze.html":           {Data: []byte("<h1>Analyze</h1>")},
 		"index.html":             {Data: []byte("<h1>Home</h1>")},
 		"_app/immutable/main.js": {Data: []byte("app()")},
 		"ia.svg":                 {Data: []byte("<svg/>")},
@@ -22,6 +23,7 @@ func TestStaticRoutes(t *testing.T) {
 		body   string
 	}{
 		{"/", 200, "<h1>Home</h1>"},
+		{"/analyze", 200, "<h1>Analyze</h1>"},
 		{"/_app/immutable/main.js", 200, "app()"},
 		{"/ia.svg", 200, "<svg/>"},
 		{"/example.jpg", 200, "example"},

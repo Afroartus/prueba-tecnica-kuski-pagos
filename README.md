@@ -34,6 +34,10 @@ Para detener y retirar el contenedor, ejecuta `docker compose down` desde la ra�
 
 ### 3. Probar la aplicación
 
+La página de inicio reúne los requisitos, los criterios de calidad y los puntos adicionales de la prueba. Selecciona un punto para ver cómo se implementó y consultar los enlaces al código, las pruebas o la documentación.
+
+Pulsa **Probar aplicación** para abrir el analizador o entra directamente en [127.0.0.1:8080/analyze](http://127.0.0.1:8080/analyze). El enlace **Presentación** te devuelve a la guía.
+
 1. Explora la foto marcada como **Ejemplo**. El gráfico y el JSON usan [datos de ejemplo](frontend/src/lib/analysis/example.ts) y no consumen cuota.
 2. Pulsa **Elegir imagen** o arrastra [dog.jpg](docs/img-test/dog.jpg). Pulsa **Analizar** y espera a que termine la animación. Cada envío válido puede consumir cuota, incluso si cancelas después de que Imagga reciba la solicitud.
 3. En **Confianza por etiqueta**, enfoca una etiqueta con Tab o pasa el cursor para destacar su barra y su entrada en el JSON. Púlsala para fijar la selección y ver la confianza original entre 0 y 1. El gráfico muestra porcentajes con hasta dos decimales.
@@ -63,7 +67,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Abre [localhost:5173](http://localhost:5173). Vite usa `WEB_PORT` y reenvía las rutas `/api/` a Go mediante `APP_HOST` y `APP_PORT`. Los puertos deben ser distintos. Para detener ambos procesos, pulsa Ctrl+C en cada terminal.
+Abre la [presentación](http://localhost:5173) o el [analizador](http://localhost:5173/analyze). Vite usa `WEB_PORT` y reenvía las rutas `/api/` a Go mediante `APP_HOST` y `APP_PORT`. Los puertos deben ser distintos. Para detener ambos procesos, pulsa Ctrl+C en cada terminal.
 
 ## Pruebas
 
