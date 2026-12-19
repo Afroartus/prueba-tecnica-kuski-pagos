@@ -1,60 +1,61 @@
 # Analizador de imágenes con IA
 
-Aplicación web para identificar el contenido de una fotografía. Al seleccionar una imagen JPEG o PNG y pulsar **Analizar**, el usuario ve la foto junto a una lista de etiquetas ordenadas por confianza, como «Perro» (98 %) y «Parque» (91 %).
+Selecciona una foto JPEG o PNG y pulsa **Analizar** para ver la imagen, un gráfico de confianza por etiqueta y la respuesta JSON. La aplicación admite por defecto hasta **5 MiB y 20 megapíxeles** por imagen.
 
-**Verificación.** Se comprobó el análisis desde el navegador con la aplicación en Docker y una cuenta real de Imagga. En Insomnia, las versiones JPEG y PNG de una misma foto devolvieron las mismas diez etiquetas con pequeñas variaciones de confianza. Las pruebas automatizadas del adaptador simulan Imagga con un servidor HTTPS local y no consumen cuota.
+La vista previa es local. Al solicitar el análisis, el servidor valida la imagen y la envía a [Imagga](https://imagga.com/). Las etiquetas describen la foto en conjunto y pueden contener errores.
 
-## Ejecutar con Docker Compose
+[Inicio rápido](#inicio-rápido) · [Desarrollo local](#desarrollo-local) · [Pruebas](#pruebas) · [API](#contrato-http) · [Configuración](#variables-de-entorno) · [Versiones](#tecnologías-del-proyecto)
 
-Desde la raíz del repositorio, crea la configuración si aún no tienes un archivo `.env`.
+## Inicio rápido
+
+Para ejecutar la aplicación completa basta con **Docker y Docker Compose**. Los comandos usan una terminal compatible con Bash. Para analizar fotos necesitas conexión a Internet y una [cuenta de Imagga](https://imagga.com/auth/signup) con cuota disponible.
+
+### 1. Preparar el entorno
+
+Si ya tienes el repositorio, ve a su raíz y omite los dos primeros comandos. Crea `.env` solo si aún no existe.
 
 ```sh
+git clone https://github.com/Afroartus/prueba-tecnica-kuski-pagos.git
+cd prueba-tecnica-kuski-pagos
 cp -n .env.example .env
 ```
 
-Completa `IMAGGA_API_KEY` e `IMAGGA_API_SECRET` con las credenciales de tu [cuenta de Imagga](https://imagga.com/auth/signup). Compose las pasa al servidor al iniciar el contenedor. El archivo `.env` queda fuera de la compilación.
+En `.env`, completa `IMAGGA_API_KEY` e `IMAGGA_API_SECRET` con tus credenciales. Deja `IMAGGA_LANGUAGE=es` para pedir etiquetas en español o usa `en` para inglés. Git y el contexto de compilación de Docker excluyen `.env`. Compose entrega las credenciales al servidor al iniciar el contenedor.
+
+### 2. Iniciar con Docker Compose
 
 ```sh
 docker compose up --build
 ```
 
-Abre [127.0.0.1:8080](http://127.0.0.1:8080). Si el puerto está ocupado, cambia `APP_PORT` en `.env` antes de arrancar y abre la dirección con el nuevo puerto. Go sirve la interfaz compilada y la API desde el mismo origen. El puerto solo se publica en el equipo local.
+La primera compilación instala las dependencias y ejecuta las pruebas de ambos componentes. Abre [127.0.0.1:8080](http://127.0.0.1:8080). Go sirve la interfaz compilada y la API desde el mismo origen. El puerto solo se publica en el equipo local.
 
-La primera compilación descarga las dependencias y ejecuta las pruebas de ambos componentes. Para detener y retirar el contenedor, ejecuta `docker compose down` en otra terminal. Si tienes Make, puedes usar `make up` y `make down` como atajos.
+Para detener y retirar el contenedor, ejecuta `docker compose down` desde la raíz en otra terminal. Si tienes Make, puedes usar `make up` y `make down` como atajos.
 
-## Probar el backend
+### 3. Probar la aplicación
 
-Con Go 1.25 o posterior, ejecuta estos comandos desde la raíz del repositorio. La primera ejecución descarga las dependencias de Go. Las pruebas funcionan sin credenciales, Docker ni conexión con Imagga.
+1. Explora la foto marcada como **Ejemplo**. El gráfico y el JSON usan [datos de ejemplo](frontend/src/lib/analysis/example.ts) y no consumen cuota.
+2. Pulsa **Elegir imagen** o arrastra [dog.jpg](docs/img-test/dog.jpg). Pulsa **Analizar** y espera a que termine la animación. Cada envío válido puede consumir cuota, incluso si cancelas después de que Imagga reciba la solicitud.
+3. En **Confianza por etiqueta**, enfoca una etiqueta con Tab o pasa el cursor para destacar su barra y su entrada en el JSON. Púlsala para fijar la selección y ver la confianza original entre 0 y 1. El gráfico muestra porcentajes con hasta dos decimales.
+4. Usa **Copiar** para guardar la respuesta en el portapapeles o **Cambiar imagen** para probar otra foto.
+
+Para comprobar un rechazo sin gastar cuota, selecciona [over-5MiB.png](docs/img-test/over-5MiB.png) con los límites predeterminados. Tras pulsar **Analizar**, verás un aviso de tamaño. Elige **Cambiar imagen** y selecciona una más pequeña.
+
+## Desarrollo local
+
+Como alternativa a Docker, usa Go 1.25 o posterior, Node.js 26 y pnpm 12.21.0. Prepara el mismo `.env` del inicio rápido. Si Docker sigue usando el puerto de la API, ejecuta `docker compose down` antes de continuar.
+
+**Terminal 1 · API**. Desde la raíz del repositorio, ejecuta
 
 ```sh
 cd backend
-go test ./...
-go vet ./...
+go mod download
+go run ./cmd/api
 ```
 
-El [servicio de análisis](backend/internal/analysis/service.go) define la interfaz `Labeler` para obtener etiquetas con una confianza entre 0 y 1. Así, cada proveedor puede adaptar su respuesta sin cambiar las reglas de selección. El servicio ordena las etiquetas de mayor a menor confianza y después aplica el límite. En caso de empate, conserva el orden del proveedor.
+La API escucha en `127.0.0.1:8080`. El [servidor](backend/cmd/api/main.go) lee `../.env` desde `backend/`. Las variables del proceso tienen prioridad, incluso cuando están vacías.
 
-Las [pruebas unitarias](backend/internal/analysis/service_test.go) cubren también la lista vacía, los errores del proveedor y la cancelación antes de iniciar la consulta.
-
-### Validación de imágenes
-
-El [lector de archivos](backend/internal/httpapi/upload.go) acepta un único archivo en el campo `image`. El límite `MAX_IMAGE_BYTES` se aplica al archivo. El formulario completo dispone de 64 KiB adicionales para los encabezados y separadores multipart.
-
-El lector identifica JPEG y PNG por su contenido. Primero comprueba las dimensiones frente a `MAX_IMAGE_PIXELS` y después decodifica la imagen completa para detectar archivos dañados. Los bytes originales se conservan en memoria para el análisis.
-
-Desde `backend`, ejecuta `go test -v ./internal/httpapi` para probar los límites exactos, los archivos truncados y los formularios inválidos sin iniciar el servidor.
-
-### Integración con Imagga
-
-El [adaptador](backend/internal/imagga/client.go) envía la imagen mediante HTTPS y usa autenticación básica. El [conversor de etiquetas](backend/internal/imagga/response.go) divide la puntuación por 100 y busca el nombre en el idioma configurado. Si falta la traducción, usa el nombre en inglés cuando está disponible.
-
-Las [pruebas del adaptador](backend/internal/imagga/client_test.go) utilizan un servidor local con credenciales ficticias. Verifican la petición multipart, las respuestas inválidas, los límites de tamaño, la cuota agotada y el tiempo de espera. Puedes ejecutarlas desde `backend` con `go test -v ./internal/imagga`.
-
-[Powered by Imagga](https://imagga.com/)
-
-## Ejecutar el frontend
-
-Usa Node.js y pnpm con las versiones de [Tecnologías del proyecto](#tecnologías-del-proyecto). Prepara el archivo `.env` según la [configuración local](#configuración-local). Para probar la conexión con Go, deja la [API en ejecución](#arrancar-la-api). En una segunda terminal, desde la raíz del repositorio, ejecuta
+**Terminal 2 · Interfaz**. Desde la raíz del repositorio, ejecuta
 
 ```sh
 cd frontend
@@ -62,50 +63,72 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Abre [localhost:5173](http://localhost:5173) para ver la página inicial. Vite usa `WEB_PORT` y reenvía las rutas `/api/` a Go mediante `APP_HOST` y `APP_PORT`. Los puertos deben ser distintos. Las credenciales de Imagga pertenecen al backend.
+Abre [localhost:5173](http://localhost:5173). Vite usa `WEB_PORT` y reenvía las rutas `/api/` a Go mediante `APP_HOST` y `APP_PORT`. Los puertos deben ser distintos. Para detener ambos procesos, pulsa Ctrl+C en cada terminal.
 
-Para comprobar el proxy sin consumir cuota, envía un archivo vacío al puerto de Vite. La API debe devolver `400 invalid_image`.
+## Pruebas
+
+Las pruebas automatizadas funcionan sin credenciales ni cuota. La instalación inicial de dependencias requiere conexión. Ejecuta cada bloque desde la raíz.
 
 ```sh
-curl -i -F 'image=@/dev/null;filename=empty.png' http://localhost:5173/api/analyze
+cd backend
+go test ./...
+go vet ./...
 ```
 
-### Verificar el frontend
-
-Desde `frontend/`, ejecuta los siguientes comandos con las dependencias instaladas. No requieren credenciales ni un servidor activo.
+Las [pruebas del servicio](backend/internal/analysis/service_test.go) cubren el orden de las etiquetas, el límite, la lista vacía y la cancelación. Las [pruebas del adaptador](backend/internal/imagga/client_test.go) simulan Imagga con un servidor HTTPS local para comprobar la autenticación, la cuota agotada, las respuestas inválidas y los tiempos de espera.
 
 ```sh
+cd frontend
+pnpm install --frozen-lockfile
 pnpm check
 pnpm test
 pnpm build
 ```
 
-El primer comando verifica los tipos y los componentes. Vitest verifica la configuración del proxy, el cliente HTTP y los tiempos de la animación de las barras. La compilación prerenderiza la página y escribe en `frontend/build/` los archivos estáticos. Para servirlos desde Go sin Docker, configura `STATIC_DIR=../frontend/build` al [arrancar la API](#arrancar-la-api) desde `backend`.
+El primer chequeo valida los tipos y los componentes. Vitest prueba el proxy, el [cliente HTTP](frontend/tests/analysis.test.ts) y la animación de las barras. La compilación genera los archivos estáticos en `frontend/build/`. Para servirlos desde Go sin Docker, configura `STATIC_DIR=../frontend/build` antes de iniciar la API desde `backend/`.
 
-### Cliente de análisis
+### Comprobar la conexión sin consumir cuota
 
-El [cliente HTTP](frontend/src/lib/analysis/client.ts) envía una imagen con `FormData` a `/api/analyze`. El navegador genera el separador multipart. No hay reintentos automáticos, ya que repetir una solicitud podría consumir cuota adicional.
+Con la aplicación en ejecución, envía un archivo vacío. La respuesta esperada es HTTP 400 con `{"error":{"code":"invalid_image"}}`. Para comprobar también el proxy de Vite en desarrollo, sustituye la dirección por `http://localhost:5173/api/analyze`.
 
-Los [esquemas de Zod](frontend/src/lib/analysis/contract.ts) verifican los datos recibidos antes de que la interfaz los use. Una lista vacía es un resultado válido. Una confianza fuera del intervalo de 0 a 1 o enviada como texto invalida la respuesta. En caso de error, el cliente comprueba que el código corresponda al estado HTTP y la interfaz puede mostrar un [mensaje en español](frontend/src/lib/analysis/messages.ts) sin exponer el cuerpo original.
+```sh
+curl -i -F 'image=@/dev/null;filename=empty.png' http://127.0.0.1:8080/api/analyze
+```
 
-Para ejecutar solo las [pruebas del cliente](frontend/tests/analysis.test.ts), usa `pnpm test tests/analysis.test.ts` desde `frontend/`. Las pruebas sustituyen Fetch para reproducir respuestas válidas, errores HTTP, fallos de red y cancelaciones sin consumir cuota.
+### Pruebas manuales con imágenes de ejemplo
 
-## Cómo probar el análisis desde el navegador
+Las cuatro imágenes están en [`docs/img-test/`](docs/img-test/). Con la API en ejecución y los límites de [`.env.example`](.env.example), puedes reproducir estos casos en Insomnia.
 
-1. Abre la página con el frontend y la API en ejecución. La foto marcada como **Ejemplo**, su gráfico y el JSON usan [datos de ejemplo](frontend/src/lib/analysis/example.ts). Puedes explorarlos sin consumir cuota.
-2. Pulsa **Elegir imagen** o arrastra [dog.jpg](docs/img-test/dog.jpg) a la página. La vista previa se genera en tu dispositivo. Los tres paneles permanecen visibles y se retiran los resultados anteriores. Puedes cambiar o quitar la foto antes de enviarla.
-3. Pulsa **Analizar**. La API comprueba el formato, el tamaño y las dimensiones. Si la imagen es válida, la envía a Imagga. La onda de barras indica que la solicitud sigue en curso. Las puntuaciones aparecen cuando llega la respuesta. Cada envío puede consumir cuota, incluso si cancelas después de que Imagga reciba la solicitud.
-4. En **Confianza por etiqueta**, cada número y color vincula una etiqueta con su barra. Los porcentajes se muestran con hasta dos decimales. Pasa el cursor por una etiqueta o enfócala con Tab para destacar su barra y la entrada correspondiente del JSON. Púlsala para fijar la selección y ver el valor original entre 0 y 1. Si activas la reducción de movimiento del sistema, las puntuaciones aparecen sin animación. En pantallas estrechas las barras se muestran en horizontal.
-5. En **Respuesta JSON**, pulsa **Copiar** para obtener los datos validados del análisis con las puntuaciones sin redondear.
-6. Pulsa **Cambiar imagen** para iniciar un análisis nuevo. Si la solicitud falla, **Reintentar** permite volver a enviar la misma foto.
+1. Crea una petición `POST` a `http://127.0.0.1:8080/api/analyze`.
+2. En **Body → Multipart Form**, agrega un campo `image` de tipo **File**. Deja que Insomnia genere el encabezado `Content-Type` y el separador `boundary`.
+3. Selecciona un archivo por petición y compara la respuesta con la tabla. Si Insomnia bloquea la lectura, autoriza la carpeta `docs/img-test/` en sus preferencias.
 
-Para probar un rechazo sin consultar a Imagga, usa [over-5MiB.png](docs/img-test/over-5MiB.png) con el límite predeterminado de 5 MiB. Al pulsar **Analizar**, debe aparecer el aviso de tamaño con la opción de cambiar de imagen.
+| Archivo | Resolución | Tamaño | Qué comprueba | Respuesta esperada |
+| --- | --- | --- | --- | --- |
+| [over-5MiB.png](docs/img-test/over-5MiB.png) | 3000 × 2000 | 5,73 MiB | Supera los 5 MiB permitidos | `413` · `image_too_large` |
+| [over-20MP.png](docs/img-test/over-20MP.png) | 5000 × 4001 | 139 KiB | Supera los 20 millones de píxeles | `413` · `image_too_large` |
+| [dog.png](docs/img-test/dog.png) | 1254 × 1254 | 2,56 MiB | Análisis de un PNG válido | `200` · JSON con `tags` |
+| [dog.jpg](docs/img-test/dog.jpg) | 1254 × 1254 | 430 KiB | Análisis de la misma imagen en JPEG | `200` · JSON con `tags` |
+
+**Consumo de cuota.** La API rechaza los dos primeros archivos antes de contactar a Imagga. Los dos últimos se envían al proveedor y pueden consumir cuota. Las etiquetas y puntuaciones pueden variar entre formatos.
+
+Para probar errores de formulario, envía dos campos `image` con `dog.jpg` en la misma petición (`400 invalid_image`) o envía `dog.png` como cuerpo binario con `Content-Type: image/png` (`415 unsupported_media_type`).
+
+Para hacer un análisis real desde la raíz, ajusta el puerto si cambiaste `APP_PORT`. Esta petición consume cuota si llega a Imagga.
+
+```sh
+APP_PORT=8080
+IMAGE_PATH=docs/img-test/dog.jpg
+curl --fail-with-body -F "image=@${IMAGE_PATH}" "http://127.0.0.1:${APP_PORT}/api/analyze"
+```
+
+Se comprobó el flujo desde el navegador con Docker e Imagga. En Insomnia, las dos versiones de la foto del perro devolvieron las mismas diez etiquetas con pequeñas variaciones de confianza.
 
 ## Contrato HTTP
 
 `POST /api/analyze` recibe un formulario `multipart/form-data` con un único archivo en el campo `image`. La [especificación OpenAPI 3.0.3](contracts/openapi.yaml) define los formatos admitidos, los esquemas JSON y los ejemplos de respuesta.
 
-Desde `backend`, ejecuta `go test -v ./internal/httpapi -run TestAnalyze` para enviar peticiones al [router de Gin](backend/internal/httpapi/analyze.go) en memoria. Las pruebas comprueban las respuestas JSON, la cancelación y que los archivos rechazados nunca lleguen al proveedor.
+Desde `backend`, ejecuta `go test -v ./internal/httpapi -run TestAnalyze` para enviar peticiones al [router de Gin](backend/internal/httpapi/router.go) en memoria. Las pruebas comprueban las respuestas JSON, la cancelación y que los archivos rechazados nunca lleguen al proveedor.
 
 ### Análisis completado
 
@@ -136,66 +159,29 @@ El estado HTTP indica la categoría del fallo. El campo `error.code` permite a l
 | 503 | `provider_unavailable` | Se agotó la cuota o el proveedor está temporalmente fuera de servicio. |
 | 504 | `provider_timeout` | El proveedor superó el tiempo de espera. |
 
-## Configuración local
+## Recorrido de una solicitud
 
-Para preparar el entorno en un clon nuevo, copia la plantilla desde la raíz del repositorio.
+1. El [cliente de SvelteKit](frontend/src/lib/analysis/client.ts) envía la imagen con `FormData`. El navegador genera el separador del formulario. Los reintentos son manuales para evitar consumos adicionales.
+2. El [lector de Go](backend/internal/httpapi/upload.go) verifica el formato por contenido, el tamaño y las dimensiones antes de decodificar la imagen completa. El límite de bytes se aplica al archivo. El formulario dispone de 64 KiB adicionales para encabezados y separadores.
+3. El [servicio](backend/internal/analysis/service.go) solicita etiquetas a través de la interfaz `Labeler`. El [adaptador de Imagga](backend/internal/imagga/client.go) envía la imagen por HTTPS y el [conversor](backend/internal/imagga/response.go) normaliza la confianza al intervalo de 0 a 1. Si falta la traducción, usa el nombre en inglés cuando está disponible.
+4. El servicio ordena las etiquetas por confianza descendente, conserva el orden original en empates y aplica `TAG_LIMIT`. El navegador [valida la respuesta con Zod](frontend/src/lib/analysis/contract.ts) y muestra los resultados o un [mensaje de error](frontend/src/lib/analysis/messages.ts).
 
-```sh
-cp -n .env.example .env
-```
+[Powered by Imagga](https://imagga.com/)
 
-Puedes revisar el contrato sin credenciales. Para realizar análisis reales, necesitarás una [cuenta de Imagga](https://imagga.com/auth/signup). Guarda la clave y el secreto en `.env`, que está excluido de Git. Solo el servidor debe tener acceso a estas credenciales.
+## Problemas frecuentes
 
-El [punto de entrada](backend/cmd/api/main.go) lee el archivo `.env` de la raíz cuando se ejecuta desde `backend`. Las variables del proceso tienen prioridad, incluso cuando están vacías. Si ya tienes un archivo de una versión anterior, incorpora `APP_HOST` y `SERVER_READ_TIMEOUT` y usa `IMAGGA_BASE_URL` sin la ruta de etiquetado. El servidor valida la configuración antes de abrir el puerto.
+| Síntoma | Qué revisar |
+| --- | --- |
+| Compose solicita una clave o el servidor no arranca | Comprueba que `.env` esté en la raíz y que ambas credenciales tengan valor. Revisa si hay variables exportadas que las sobrescriban. |
+| Puerto ocupado o página inaccesible | Comprueba `docker compose ps`. Si el puerto está ocupado, ejecuta `docker compose down`, cambia `APP_PORT` en `.env` y vuelve a ejecutar `docker compose up --build`. Abre la URL con el nuevo puerto. |
+| La API devuelve 413 o 415 | Usa un JPEG o PNG que respete ambos límites. Reintentar el mismo archivo puede volver a mostrar la animación, pero el servidor lo rechazará antes de consultar a Imagga. |
+| El análisis devuelve 502, 503 o 504 | Comprueba las credenciales, la cuota disponible y la conexión a Imagga. Si el fallo es temporal, espera antes de reintentar. |
 
-### Arrancar la API
-
-Después de configurar las credenciales, ejecuta desde la raíz del repositorio
-
-```sh
-cd backend
-go run ./cmd/api
-```
-
-Con los valores de ejemplo, la API escucha en `127.0.0.1:8080`. Para probar sin enviar una foto ni consumir cuota, ejecuta en otra terminal
-
-```sh
-curl -i -F 'image=@/dev/null;filename=empty.png' http://127.0.0.1:8080/api/analyze
-```
-
-La respuesta esperada es HTTP 400 con `{"error":{"code":"invalid_image"}}`.
-
-### Pruebas manuales con imágenes de ejemplo
-
-Las cuatro imágenes están en [`docs/img-test/`](docs/img-test/). Con la API en ejecución y los límites de [`.env.example`](.env.example), puedes reproducir estos casos en Insomnia.
-
-1. Crea una petición `POST` a `http://127.0.0.1:8080/api/analyze`.
-2. En **Body → Multipart Form**, agrega un campo `image` de tipo **File**. Deja que Insomnia genere el encabezado `Content-Type` y el separador `boundary`.
-3. Selecciona un archivo por petición y compara la respuesta con la tabla. Si Insomnia bloquea la lectura, autoriza la carpeta `docs/img-test/` en sus preferencias.
-
-| Archivo | Resolución | Tamaño | Qué comprueba | Respuesta esperada |
-| --- | --- | --- | --- | --- |
-| [over-5MiB.png](docs/img-test/over-5MiB.png) | 3000 × 2000 | 5,73 MiB | Supera los 5 MiB permitidos | `413` · `image_too_large` |
-| [over-20MP.png](docs/img-test/over-20MP.png) | 5000 × 4001 | 139 KiB | Supera los 20 millones de píxeles | `413` · `image_too_large` |
-| [dog.png](docs/img-test/dog.png) | 1254 × 1254 | 2,56 MiB | Análisis de un PNG válido | `200` · JSON con `tags` |
-| [dog.jpg](docs/img-test/dog.jpg) | 1254 × 1254 | 430 KiB | Análisis de la misma imagen en JPEG | `200` · JSON con `tags` |
-
-**Consumo de cuota.** La API rechaza los dos primeros archivos antes de contactar a Imagga. Los dos últimos se envían al proveedor y pueden consumir cuota. Las etiquetas y puntuaciones pueden variar entre formatos.
-
-Para probar errores de formulario, envía dos campos `image` con `dog.jpg` en la misma petición (`400 invalid_image`) o envía `dog.png` como cuerpo binario con `Content-Type: image/png` (`415 unsupported_media_type`).
-
-También puedes ejecutar estas peticiones desde la raíz del repositorio. La segunda realiza un análisis real.
-
-```sh
-curl -i -F 'image=@docs/img-test/over-20MP.png' http://127.0.0.1:8080/api/analyze
-curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
-```
-
-### Variables de entorno
+## Variables de entorno
 
 | Variable | Valor de ejemplo | Uso |
 | --- | --- | --- |
-| `APP_HOST` | `127.0.0.1` | Dirección IP de escucha local. |
+| `APP_HOST` | `127.0.0.1` | IP de escucha en desarrollo. Compose usa `0.0.0.0` dentro del contenedor. |
 | `SERVER_READ_TIMEOUT` | `30s` | Tiempo máximo de lectura de la petición y de espera entre solicitudes. |
 | `APP_PORT` | `8080` | Puerto de la API y de la aplicación en Docker. |
 | `STATIC_DIR` | Vacío | Directorio de la interfaz compilada. Vacío para ejecutar solo la API. Docker usa `/app/public`. |
@@ -215,7 +201,7 @@ curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 
 | Área | Tecnologías |
 | --- | --- |
-| Caso de uso y pruebas actuales | Go 1.25 o posterior, con la biblioteca estándar |
+| Backend | Go 1.25 en Docker y 1.27.5 en desarrollo local |
 | Adaptador de etiquetado | Imagga Tagging V2 |
 | API HTTP | Gin 1.12.0 |
 | Lectura de `.env` | godotenv 1.5.1 |
@@ -223,4 +209,4 @@ curl -i -F 'image=@docs/img-test/dog.jpg' http://127.0.0.1:8080/api/analyze
 | Interfaz | Svelte 5.61.1, SvelteKit 2.70.4, TypeScript 6.0.3 y Tailwind CSS 4.3.5 |
 | Compilación y pruebas web | Vite 8.4.4, adapter-static 3.0.11 y Vitest 4.1.12 |
 | Validación de respuestas | Zod 4.6.7 |
-| Distribución | Docker y Docker Compose |
+| Distribución | Docker Engine 29.9.3 y Docker Compose 5.7.1 |

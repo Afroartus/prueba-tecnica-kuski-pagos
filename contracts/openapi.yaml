@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Analizador de imágenes
   version: 0.1.0
-  description: Contrato propuesto para la prueba de Kushki.
+  description: Analiza una imagen JPEG o PNG y devuelve etiquetas ordenadas por confianza.
 paths:
   /api/analyze:
     post:
